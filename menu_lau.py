@@ -595,7 +595,7 @@ Dữ liệu thực đơn:
                 with st.spinner("AI đang tư vấn..."):
                     client = genai.Client(api_key=key)
 
-                                        if che_do == "Tra cứu Internet":
+                    if che_do == "Tra cứu Internet":
                         response = client.models.generate_content(
                             model=os.getenv(
                                 "GEMINI_WEB_MODEL", "gemini-3.5-flash-lite"
