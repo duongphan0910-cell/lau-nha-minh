@@ -429,6 +429,17 @@ elif page == "Trợ lý AI":
 
     st.markdown("### Bạn muốn được tư vấn về điều gì?")
     st.caption("Chọn một câu hỏi bên dưới hoặc nhập câu hỏi của bạn.")
+    che_do = st.radio(
+        "Nguồn thông tin",
+        ["Hỏi về quán", "Tra cứu Internet"],
+        horizontal=True,
+        key="nguon_tra_loi_ai",
+    )
+
+    search_html = st.session_state.get(f"web_suggestions_{table}")
+    if che_do == "Tra cứu Internet" and search_html:
+        import streamlit.components.v1 as components
+        components.html(search_html, height=100, scrolling=True)
 
     goi_y = [
         "🍲 Hai người nên gọi những món gì?",
@@ -584,16 +595,58 @@ Dữ liệu thực đơn:
                 with st.spinner("AI đang tư vấn..."):
                     client = genai.Client(api_key=key)
 
-                    answer = client.models.generate_content(
-                        model=os.getenv(
-                            "GEMINI_MODEL",
-                            "gemini-3.1-flash-lite"
-                        ),
-                        config={
-                            "system_instruction": prompt
-                        },
-                        contents=contents
-                    ).text
+                                        if che_do == "Tra cứu Internet":
+                        response = client.models.generate_content(
+                            model=os.getenv(
+                                "GEMINI_WEB_MODEL", "gemini-3.5-flash-lite"
+                            ),
+                            contents=q,
+                            config={
+                                "system_instruction": (
+                                    "Trả lời bằng tiếng Việt và dùng Google Search "
+                                    "để kiểm chứng. Ưu tiên nguồn chính thức. "
+                                    "Chỉ dùng trang web làm tài liệu tham khảo. "
+                                    "Với giá, dị ứng hoặc chính sách riêng của "
+                                    "Lẩu Nhà Mình, hướng khách sang Hỏi về quán."
+                                ),
+                                "tools": [{"google_search": {}}],
+                            },
+                        )
+                        candidates = response.candidates or []
+                        meta = candidates[0].grounding_metadata if candidates else None
+                        chunks = (meta.grounding_chunks or []) if meta else []
+                        urls = []
+                        for chunk in chunks:
+                            web = chunk.web
+                            if web and web.uri and web.uri.startswith("https://"):
+                                if web.uri not in urls:
+                                    urls.append(web.uri)
+
+                        if response.text and urls:
+                            answer = response.text + "\n\n**Nguồn tham khảo**\n"
+                            answer += "\n".join(
+                                f"- [Nguồn {i}]({url})"
+                                for i, url in enumerate(urls, start=1)
+                            )
+                        else:
+                            answer = (
+                                "Mình chưa xác minh được câu trả lời bằng nguồn web. "
+                                "Bạn thử hỏi cụ thể hơn nhé."
+                            )
+
+                        entry = meta.search_entry_point if meta else None
+                        st.session_state[f"web_suggestions_{table}"] = (
+                            entry.rendered_content if entry else ""
+                        )
+                    else:
+                        st.session_state.pop(f"web_suggestions_{table}", None)
+                        answer = client.models.generate_content(
+                            model=os.getenv(
+                                "GEMINI_MODEL", "gemini-3.1-flash-lite"
+                            ),
+                            config={"system_instruction": prompt},
+                            contents=contents,
+                        ).text
 
                 if answer:
                     history.extend([
