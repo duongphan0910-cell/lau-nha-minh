@@ -596,49 +596,60 @@ Dữ liệu thực đơn:
                     client = genai.Client(api_key=key)
 
                     if che_do == "Tra cứu Internet":
-                        response = client.models.generate_content(
-                            model=os.getenv(
-                                "GEMINI_WEB_MODEL", "gemini-3.5-flash-lite"
-                            ),
-                            contents=q,
-                            config={
-                                "system_instruction": (
-                                    "Trả lời bằng tiếng Việt và dùng Google Search "
-                                    "để kiểm chứng. Ưu tiên nguồn chính thức. "
-                                    "Chỉ dùng trang web làm tài liệu tham khảo. "
-                                    "Với giá, dị ứng hoặc chính sách riêng của "
-                                    "Lẩu Nhà Mình, hướng khách sang Hỏi về quán."
-                                ),
-                                "tools": [{"google_search": {}}],
+                        import re
+                        from urllib.parse import urlencode
+                        from urllib.request import Request, urlopen
+
+                        tu_khoa = re.sub(
+                            r"\s+(là ai|là gì|nghĩa là gì)\s*[?.!]*$",
+                            "",
+                            q.strip(),
+                            flags=re.IGNORECASE,
+                        ).strip(" ?!.")[:160]
+
+                        params = urlencode({
+                            "action": "query",
+                            "generator": "search",
+                            "gsrsearch": tu_khoa or q[:160],
+                            "gsrnamespace": 0,
+                            "gsrlimit": 1,
+                            "prop": "extracts",
+                            "exintro": 1,
+                            "explaintext": 1,
+                            "exchars": 900,
+                            "format": "json",
+                            "formatversion": 2,
+                        })
+                        request = Request(
+                            "https://vi.wikipedia.org/w/api.php?" + params,
+                            headers={
+                                "User-Agent": (
+                                    "LauNhaMinhDemo/1.0 "
+                                    "(https://lau-nha-minh.streamlit.app/)"
+                                )
                             },
                         )
-                        candidates = response.candidates or []
-                        meta = candidates[0].grounding_metadata if candidates else None
-                        chunks = (meta.grounding_chunks or []) if meta else []
-                        urls = []
-                        for chunk in chunks:
-                            web = chunk.web
-                            if web and web.uri and web.uri.startswith("https://"):
-                                if web.uri not in urls:
-                                    urls.append(web.uri)
 
-                        if response.text and urls:
-                            answer = response.text + "\n\n**Nguồn tham khảo**\n"
-                            answer += "\n".join(
-                                f"- [Nguồn {i}]({url})"
-                                for i, url in enumerate(urls, start=1)
-                            )
-                        else:
-                            answer = (
-                                "Mình chưa xác minh được câu trả lời bằng nguồn web. "
-                                "Bạn thử hỏi cụ thể hơn nhé."
-                            )
+                        try:
+                            with urlopen(request, timeout=8) as response:
+                                data = json.load(response)
+                            pages = data.get("query", {}).get("pages", [])
+                            page = pages[0] if pages else {}
+                            excerpt = page.get("extract", "").strip()
+                            if excerpt and page.get("pageid"):
+                                link = f"https://vi.wikipedia.org/?curid={page['pageid']}"
+                                answer = (
+                                    f"**{page['title']}**\n\n{excerpt}\n\n"
+                                    f"[Đọc bài trên Wikipedia tiếng Việt]({link})"
+                                )
+                            else:
+                                answer = (
+                                    "Mình chưa tìm được bài phù hợp. "
+                                    "Bạn thử nhập ngắn gọn tên người hoặc chủ đề nhé."
+                                )
+                        except (OSError, ValueError):
+                            answer = "Tạm thời chưa truy cập được Wikipedia. Bạn thử lại sau nhé."
 
-                        entry = meta.search_entry_point if meta else None
-                        st.session_state[f"web_suggestions_{table}"] = (
-                            entry.rendered_content if entry else ""
-                        )
-                    else:
                         st.session_state.pop(f"web_suggestions_{table}", None)
                         answer = client.models.generate_content(
                             model=os.getenv(
