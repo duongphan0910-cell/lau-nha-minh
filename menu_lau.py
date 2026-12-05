@@ -180,14 +180,14 @@ for ten, thong_tin in CHI_TIET_MON.items():
 IMAGE_DIR = Path(__file__).parent / "images"
 
 IMAGES = {
-    "Lẩu Thái chua cay": "lau_thai.jpg",
-    "Lẩu nấm thanh ngọt": "lau_nam.jpg",
-    "Ba chỉ bò": "ba_chi_bo.jpg",
-    "Tôm tươi": "tom_tuoi.jpg",
-    "Đậu hũ non": "dau_hu.jpg",
-    "Rau lẩu tổng hợp": "rau_lau.jpg",
-    "Mì trứng": "mi_trung.jpg",
-    "Trà tắc": "tra_tac.jpg"
+    "Lẩu Thái chua cay": "Lẩu Thái chua cay.jpe",
+    "Lẩu nấm thanh ngọt": "Lẩu nấm thanh ngọt.jpe",
+    "Ba chỉ bò": "Ba chỉ bò.jpe",
+    "Tôm tươi": "Tôm tươi.jpe",
+    "Đậu hũ non": "Đậu hũ non.jpe",
+    "Rau lẩu tổng hợp": "Rau lẩu tổng hợp.jpe",
+    "Mì trứng": "Mì trứng.jpe",
+    "Trà tắc": "Trà tắc.jpe"
 }
 
 GROUPS = list(dict.fromkeys(
