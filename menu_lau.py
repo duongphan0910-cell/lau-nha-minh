@@ -669,9 +669,7 @@ Dữ liệu thực đơn:
                     st.warning("Bạn vui lòng hỏi lại.")
 
             except Exception as exc:
-                st.error(
-                    f"Lỗi AI: {getattr(exc, 'code', type(exc).__name__)}"
-                )
+                             st.error(f"Lỗi AI: biến {exc.name!r} chưa được khai báo." if isinstance(exc, NameError) else f"Lỗi AI: {getattr(exc, 'code', type(exc).__name__)}")
 
 elif page == "Màn hình bếp":
     st.subheader("👨‍🍳 Màn hình quản lý đơn hàng")
