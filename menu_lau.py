@@ -384,7 +384,24 @@ elif page == "Trợ lý AI":
         "🌶️ Có những loại lẩu nào không cay?",
         "🚚 Thịt bò của nhà hàng nhập từ đâu?",
         "🧂 Nước lẩu có những nguyên liệu và gia vị gì?",
-        "👨‍👩‍👧‍👦 Tư vấn thực đơn cho gia đình 4 người"
+        "👨‍👩‍👧‍👦 Tư vấn thực đơn cho gia đình 4 người",
+        "⏳ Bao lâu thì món ăn được phục vụ?",
+        "🕐 Nhà hàng mở cửa đến mấy giờ?",
+        "🍲 Có châm thêm nước lẩu miễn phí không?",
+        "🥡 Có đóng gói thức ăn thừa mang về không?",
+        "🎁 Hiện có chương trình khuyến mãi nào?",
+        "💳 Có những phương thức thanh toán nào?",
+        "🧾 Nhà hàng có xuất hóa đơn VAT không?",
+        "💰 Thuế VAT là bao nhiêu phần trăm?",
+        "📅 Lịch hoạt động của nhà hàng?",
+        "📞 Làm thế nào để đặt bàn trước?",
+        "👶 Có ghế dành cho em bé không?",
+        "🍽️ Nhà hàng có những dịch vụ gì?",
+        "🚬 Có khu vực hút thuốc không?",
+        "💵 Nhà hàng có tính phụ thu không?",
+        "🎂 Có dịch vụ tổ chức sinh nhật không?",
+        "❄️ Có thể điều chỉnh nhiệt độ máy lạnh không?",
+        "💎 Đăng ký thẻ thành viên như thế nào?"
     ]
 
     cau_hoi_goi_y = None
