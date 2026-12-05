@@ -649,8 +649,9 @@ Dữ liệu thực đơn:
                                 )
                         except (OSError, ValueError):
                             answer = "Tạm thời chưa truy cập được Wikipedia. Bạn thử lại sau nhé."
-
+                    else:
                         st.session_state.pop(f"web_suggestions_{table}", None)
+    
                         answer = client.models.generate_content(
                             model=os.getenv(
                                 "GEMINI_MODEL", "gemini-3.1-flash-lite"
