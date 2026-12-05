@@ -177,7 +177,18 @@ for ten, thong_tin in CHI_TIET_MON.items():
             )
             + ". Không loại trừ nguy cơ tiếp xúc chéo."
         )
-GROUPS = list(dict.fromkeys(
+GROUPS = list(dict.fromkeys(IMAGE_DIR = Path(__file__).parent / "images"
+
+IMAGES = {
+    "Lẩu Thái chua cay": "lau_thai.jpg",
+    "Lẩu nấm thanh ngọt": "lau_nam.jpg",
+    "Ba chỉ bò": "ba_chi_bo.jpg",
+    "Tôm tươi": "tom_tuoi.jpg",
+    "Đậu hũ non": "dau_hu.jpg",
+    "Rau lẩu tổng hợp": "rau_lau.jpg",
+    "Mì trứng": "mi_trung.jpg",
+    "Trà tắc": "tra_tac.jpg"
+}
     m["nhom"] for m in MENU.values()
 ))
 
@@ -266,10 +277,18 @@ if page == "Thực đơn":
                     cells, items[start:start+2]
                 ):
                     with cell.container(border=True):
-                        st.markdown(
-                            f'<div class="dish">{m["icon"]}</div>',
-                            unsafe_allow_html=True
-                        )
+                                              image_path = IMAGE_DIR / IMAGES.get(name, "")
+
+                      if image_path.is_file():
+                          st.image(
+                              str(image_path),
+                              use_container_width=True
+                          )
+                      else:
+                          st.markdown(
+                              f'<div class="dish">{m["icon"]}</div>',
+                              unsafe_allow_html=True
+                          )
                         st.markdown(f"### {name}")
                         st.caption(m["phan"])
                         st.write(m["mo_ta"])
