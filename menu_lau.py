@@ -278,19 +278,16 @@ if page == "Thực đơn":
                 for cell, (name, m) in zip(
                     cells, items[start:start+2]
                 ):
-                    with cell.container(border=True):
-                                              image_path = IMAGE_DIR / IMAGES.get(name, "")
-
-                      if image_path.is_file():
-                          st.image(
-                              str(image_path),
-                              use_container_width=True
-                          )
-                      else:
-                          st.markdown(
-                              f'<div class="dish">{m["icon"]}</div>',
-                              unsafe_allow_html=True
-                          )
+            with cell.container(border=True):
+                image_path = IMAGE_DIR / IMAGES.get(name, "")
+                if image_path.is_file():
+                    st.image(str(image_path), use_container_width=True)
+                else:
+                    st.markdown(
+                        f'<div class="dish">{m["icon"]}</div>',
+                        unsafe_allow_html=True
+                    )
+                                              
                         st.markdown(f"### {name}")
                         st.caption(m["phan"])
                         st.write(m["mo_ta"])
