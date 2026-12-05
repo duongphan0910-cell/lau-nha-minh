@@ -1,5 +1,11 @@
 
 import json
+import io
+import uuid
+import hmac
+from datetime import datetime
+from zoneinfo import ZoneInfo
+import qrcode
 import os
 import sqlite3
 from pathlib import Path
@@ -208,6 +214,51 @@ with closing(sqlite3.connect(DB)) as db, db:
         )
     """)
 
+# Thanh toán mô phỏng: mỗi đơn chỉ thuộc một hóa đơn.
+with closing(sqlite3.connect(DB)) as db, db:
+    db.execute("BEGIN IMMEDIATE")
+    db.execute("CREATE TABLE IF NOT EXISTS thanh_toan (ma TEXT PRIMARY KEY, ban INTEGER, tong INTEGER, chi_tiet TEXT, luc TEXT)")
+    if "ma_tt" not in {r[1] for r in db.execute("PRAGMA table_info(don)")}:
+        db.execute("ALTER TABLE don ADD COLUMN ma_tt TEXT")
+
+def unpaid(ban):
+    with closing(sqlite3.connect(DB)) as db:
+        return db.execute("SELECT id, chi_tiet, tong FROM don WHERE ban=? AND ma_tt IS NULL ORDER BY id", (ban,)).fetchall()
+
+def simulate_payment(ban, expected):
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        rows = db.execute("SELECT id, chi_tiet, tong FROM don WHERE ban=? AND ma_tt IS NULL ORDER BY id", (ban,)).fetchall()
+        if not rows or rows != expected:
+            return None
+        ma = "DEMO-" + uuid.uuid4().hex[:12].upper()
+        total = sum(r[2] for r in rows)
+        detail = "\n".join(f"Đơn #{r[0]}: {r[1]} — {money(r[2])}" for r in rows)
+        luc = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).strftime("%Y-%m-%d %H:%M:%S")
+        db.execute("INSERT INTO thanh_toan VALUES (?,?,?,?,?)", (ma, ban, total, detail, luc))
+        db.executemany("UPDATE don SET ma_tt=? WHERE id=?", [(ma, r[0]) for r in rows])
+        return ma
+
+def staff_access():
+    pin = os.getenv("STAFF_PIN", "")
+    if not pin:
+        st.warning("Chưa cấu hình STAFF_PIN trong Secrets của Streamlit.")
+        return False
+    if st.session_state.get("staff_ok"):
+        if st.button("Đăng xuất nhân viên"):
+            st.session_state.staff_ok = False
+            st.rerun()
+        return True
+    with st.form("staff_login"):
+        entered = st.text_input("Mật khẩu nhân viên", type="password")
+        if st.form_submit_button("Đăng nhập"):
+            if hmac.compare_digest(entered.encode(), pin.encode()):
+                st.session_state.staff_ok = True
+                st.rerun()
+            else:
+                st.error("Sai mật khẩu.")
+    return False
+
 st.markdown("""
 <style>
 .hero {
@@ -243,11 +294,14 @@ st.markdown("""
 
 page = st.radio(
     "Chọn chức năng",
-    ["Thực đơn", "Trợ lý AI", "Màn hình bếp"],
+    ["Thực đơn", "Trợ lý AI", "Thanh toán", "Màn hình bếp", "Màn hình thu ngân"],
     horizontal=True
 )
 
-if page != "Màn hình bếp":
+if page in ("Màn hình bếp", "Màn hình thu ngân") and not staff_access():
+    st.stop()
+
+if page in ("Thực đơn", "Trợ lý AI", "Thanh toán"):
     table = st.selectbox(
         "Bàn của bạn",
         range(1, 11),
@@ -373,7 +427,7 @@ elif page == "Trợ lý AI":
     for role, msg in history:
         st.chat_message(role).write(msg)
 
-        st.markdown("### Bạn muốn được tư vấn về điều gì?")
+    st.markdown("### Bạn muốn được tư vấn về điều gì?")
     st.caption("Chọn một câu hỏi bên dưới hoặc nhập câu hỏi của bạn.")
 
     goi_y = [
@@ -446,7 +500,8 @@ THÔNG TIN DỊCH VỤ NHÀ HÀNG GIẢ LẬP:
 - Giờ cao điểm có thể phục vụ chậm hơn.
 - Châm thêm nước lẩu miễn phí.
 - Hỗ trợ đóng gói thức ăn thừa mang về miễn phí.
-- Thanh toán bằng tiền mặt, mã QR và thẻ ngân hàng.
+- Thanh toán bằng tiền mặt, mã QR và thẻ ngân hàng theo chính sách giả lập.
+- Website có mục Thanh toán QR mô phỏng, không chuyển tiền thật. Sau khi mô phỏng thành công, thu ngân nhận thông báo; khách có thể đến quầy yêu cầu hóa đơn. AI không tự xác nhận giao dịch.
 - Hỗ trợ xuất hóa đơn VAT theo yêu cầu.
 - Thuế VAT theo quy định hiện hành.
 - Không phụ thu trong điều kiện phục vụ thông thường.
@@ -554,7 +609,7 @@ Dữ liệu thực đơn:
                     f"Lỗi AI: {getattr(exc, 'code', type(exc).__name__)}"
                 )
 
-else:
+elif page == "Màn hình bếp":
     st.subheader("👨‍🍳 Màn hình quản lý đơn hàng")
     st.button("Làm mới danh sách")
 
@@ -583,3 +638,76 @@ else:
                         (oid,)
                     )
                 st.rerun()
+
+
+elif page == "Thanh toán":
+    st.subheader(f"💳 Thanh toán tại bàn {table:02d}")
+    st.info("CHẾ ĐỘ GIẢ LẬP — Không chuyển tiền thật. QR chỉ chứa thông tin mô phỏng.")
+    if cart:
+        st.warning("Giỏ hàng còn món chưa gửi bếp. Hãy gửi đơn trước khi thanh toán.")
+    rows = unpaid(table)
+    if rows:
+        total = sum(r[2] for r in rows)
+        for oid, detail, amount in rows:
+            st.write(f"Đơn #{oid}: {detail} — {money(amount)}")
+        st.metric("Tổng hóa đơn", money(total))
+        # QR văn bản, không phải mã ngân hàng hay VietQR.
+        payload = f"DEMO ONLY | LAU NHA MINH | BAN {table:02d} | {total} VND | DON " + ",".join(str(r[0]) for r in rows)
+        buf = io.BytesIO()
+        qrcode.make(payload).save(buf, format="PNG")
+        st.image(buf.getvalue(), width=240, caption="QR mô phỏng — không dùng để chuyển tiền")
+        if st.button("Mô phỏng chuyển khoản thành công", type="primary", disabled=bool(cart)):
+            ma = simulate_payment(table, rows)
+            if ma:
+                st.session_state[f"paid_{table}"] = ma
+                st.rerun()
+            else:
+                st.warning("Hóa đơn đã thay đổi hoặc đã được thanh toán. Vui lòng làm mới.")
+    else:
+        st.info("Không có đơn hàng chưa thanh toán.")
+    ma = st.session_state.get(f"paid_{table}")
+    if ma:
+        with closing(sqlite3.connect(DB)) as db:
+            paid = db.execute("SELECT tong, chi_tiet, luc FROM thanh_toan WHERE ma=? AND ban=?", (ma, table)).fetchone()
+        if paid:
+            st.success(f"Thanh toán giả lập thành công: {money(paid[0])}. Đã ghi nhận tại quầy thu ngân.")
+            st.write("Mã giao dịch:", ma)
+            st.caption("Nếu cần hóa đơn, vui lòng cung cấp mã giao dịch tại quầy thu ngân.")
+            with st.expander("Xem biên nhận mô phỏng"):
+                st.text(paid[1])
+                st.write(paid[2])
+                st.caption("Không phải hóa đơn VAT.")
+
+elif page == "Màn hình thu ngân":
+    st.subheader("🖥️ Quản lý thanh toán")
+    st.caption("Giao dịch giả lập • Tự cập nhật mỗi 3 giây • Giờ Việt Nam")
+
+    @st.fragment(run_every=3)
+    def cashier():
+        with closing(sqlite3.connect(DB)) as db:
+            pending = dict(db.execute("SELECT ban, SUM(tong) FROM don WHERE ma_tt IS NULL GROUP BY ban"))
+            payments = db.execute("SELECT ma, ban, tong, chi_tiet, luc FROM thanh_toan ORDER BY rowid DESC").fetchall()
+        latest = payments[0] if payments else None
+        a, b, c = st.columns(3)
+        a.metric("Bàn chưa thanh toán", len(pending))
+        b.metric("Giao dịch đã thanh toán", len(payments))
+        c.metric("Tổng đã thu giả lập", money(sum(r[2] for r in payments)))
+        if latest:
+            st.success(f"🔔 Giao dịch mới nhất: Bàn {latest[1]:02d} đã thanh toán {money(latest[2])} — {latest[4]}")
+            if st.session_state.get("last_notice") != latest[0]:
+                st.toast(f"Bàn {latest[1]:02d} đã thanh toán (giả lập)", icon="🔔")
+                st.session_state.last_notice = latest[0]
+        last_by_table = {}
+        for r in payments:
+            last_by_table.setdefault(r[1], r)
+        st.table([{"Bàn": f"{n:02d}", "Còn phải trả": money(pending.get(n, 0)), "Trạng thái": "Chưa thanh toán" if n in pending else "Đã thanh toán (lần gần nhất)" if n in last_by_table else "Chưa có đơn"} for n in range(1, 11)])
+        st.markdown("### Lịch sử giao dịch và tra cứu hóa đơn")
+        query = st.text_input("Tìm mã giao dịch hoặc số bàn", key="cashier_search").strip().upper()
+        for ma, ban, total, detail, luc in payments:
+            if query and query not in ma and query not in (str(ban), f"{ban:02d}"):
+                continue
+            with st.expander(f"Bàn {ban:02d} • {money(total)} • {luc} • {ma}"):
+                st.text(detail)
+                st.caption("Biên nhận giả lập — không phải hóa đơn VAT.")
+                st.download_button("Tải biên nhận", f"LAU NHA MINH - GIA LAP\n{ma} | Ban {ban} | {luc}\n{detail}\nTong: {money(total)}", file_name=f"{ma}.txt", key=f"receipt_{ma}")
+    cashier()
