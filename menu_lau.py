@@ -211,10 +211,16 @@ with closing(sqlite3.connect(DB)) as db, db:
 st.markdown("""
 <style>
 .hero {
-    background: linear-gradient(120deg,#850e19,#bd2936);
+    background:
+        linear-gradient(90deg, rgba(90,0,0,0.85), rgba(0,0,0,0.15)),
+        url("https://raw.githubusercontent.com/duongphan0910-cell/lau-nha-minh/main/images/banner.jpe");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
     color: white;
-    padding: 35px;
+    padding: 60px 35px;
     border-radius: 18px;
+    min-height: 280px;
 }
 .hero h1 {
     color: white;
