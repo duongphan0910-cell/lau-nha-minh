@@ -177,7 +177,7 @@ for ten, thong_tin in CHI_TIET_MON.items():
             )
             + ". Không loại trừ nguy cơ tiếp xúc chéo."
         )
-GROUPS = list(dict.fromkeys(IMAGE_DIR = Path(__file__).parent / "images"
+IMAGE_DIR = Path(__file__).parent / "images"
 
 IMAGES = {
     "Lẩu Thái chua cay": "lau_thai.jpg",
@@ -189,6 +189,8 @@ IMAGES = {
     "Mì trứng": "mi_trung.jpg",
     "Trà tắc": "tra_tac.jpg"
 }
+
+GROUPS = list(dict.fromkeys(
     m["nhom"] for m in MENU.values()
 ))
 
